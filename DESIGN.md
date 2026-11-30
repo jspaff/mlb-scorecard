@@ -73,7 +73,7 @@ components:
     rounded: "{rounded.none}"
     padding: "18px"
   nameplate:
-    backgroundColor: "rgba(243, 236, 219, 0.08)"
+    backgroundColor: "#4a5143"
     textColor: "{colors.scorekeeper-cream}"
     typography: "{typography.data}"
     rounded: "{rounded.none}"
@@ -265,7 +265,7 @@ Square by default (0px): sheets, plates, selects, toggles, buttons, award plates
 ### Nameplates (signature)
 Clickable names (players and teams) hang like scoreboard plates.
 - **Shape:** square, 1px Board Rule border, two 2px peg dots at the top corners.
-- **Default:** faint cream wash, cream Overpass 700 uppercase at 10.5–11px, padding 2px 7px, hung-plate shadow.
+- **Default:** a solid plate (`--plate`, the faint cream wash over the board made opaque, so nothing drawn or tinted behind it shows through), cream Overpass 700 uppercase at 10.5–11px, padding 2px 7px, hung-plate shadow.
 - **Hover / Focus:** fills Pennant Gold with Scorebook Board text, and the shadow deepens. Long names ellipsize inside the plate.
 - **Use:** only for things you can click into. Identity that isn't a link (a profile's own team and position) is plain type.
 - **Touch:** on a touch screen a table cell holding one nameplate is also its target, so the 19px plate gets a finger-sized row. Other small controls (a recap ▶, Watch, a recap chip) reach past their drawn edge on touch screens; nothing tappable is drawn under 24px tall there.

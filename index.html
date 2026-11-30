@@ -53,6 +53,10 @@
     /* The one gold wash: what's chosen or yours -- the active segment or
        chip, a hover, your team, this team's row, today, the pitch in view. */
     --wash: rgba(217, 169, 26, 0.15);
+    /* A nameplate's face: the cream wash it used to be (8% over the board),
+       made solid, so a plate hung over a drawing (the depth chart's chalk)
+       or a tinted row hides what's behind it like a real plate. */
+    --plate: #4a5143;
     /* Text-only tint of the ball green, as --brick-text is for brick. */
     --ball-text: #93c4a2;
   }
@@ -2053,11 +2057,6 @@
   .dcf-photo:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
   .dcf-pos { font-family: 'Overpass', sans-serif; font-weight: 800; font-size: 9px; letter-spacing: 0.1em; color: var(--gold); line-height: 1; margin-top: 1px; }
   .dcf-spot .player-name-btn, .dcf-rot .player-name-btn { font-size: 10px; padding: 1px 5px; }
-  /* On the field the plates (and a platoon tag) sit over the chalk, so they
-     take the shared 8% cream wash as a solid fill -- see-through, the base
-     paths ran through 2B and SS. */
-  .dcf-spot .player-name-btn, .dcf-spot .dcf-role.is-on { background: #4a5143; }
-  .dcf-spot .player-name-btn:hover, .dcf-spot .player-name-btn:focus-visible { background: var(--gold); }
   @container (min-width: 520px) {
     .dcf-spot { width: 120px; }
     .dcf-print { width: 58px; }
@@ -2393,7 +2392,7 @@
     letter-spacing: 0.02em;
     text-transform: uppercase;
     color: var(--ink);
-    background: rgba(243, 236, 219, 0.08);
+    background: var(--plate);
     border: 1px solid var(--paper-line);
     border-radius: 0;
     padding: 3px 8px;
@@ -3034,10 +3033,9 @@
        as much of the 52px as it can get. */
     padding: 1px 5px;
     /* Matches the Player column's own name plates (table.scorecard-table
-       td.ply .player-name-btn below), which override the base translucent
-       rgba(243,236,219,0.08) background to this same flat var(--paper-line)
-       -- not .player-name-btn's own default, which reads differently once
-       opaque (see the last two attempts at this rule). */
+       td.ply .player-name-btn below), which override the base var(--plate)
+       to this lighter flat var(--paper-line) -- see the last two attempts
+       at this rule. */
     background: var(--paper-line);
   }
   .sub-note { font-size: 11px; color: var(--ink-soft); opacity: 0.85; }
@@ -3069,7 +3067,7 @@
     letter-spacing: 0.02em;
     text-transform: uppercase;
     color: var(--ink);
-    background: rgba(243, 236, 219, 0.08);
+    background: var(--plate);
     border: 1px solid var(--paper-line);
     border-radius: 0;
     padding: 2px 7px;
