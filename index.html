@@ -2065,6 +2065,11 @@
      Faded Cream so his own spot still leads in gold trim. */
   .dcf-pos { white-space: nowrap; }
   .dcf-pos-also { color: var(--ink-soft); font-weight: 700; }
+  /* A platoon bat's side ("vs LHP") under his nameplate: a small
+     cream-ruled tag, a word and never gold. Empty (and taking no room)
+     for everyone else. */
+  .dcf-role { display: none; }
+  .dcf-role.is-on { display: block; padding: 2px 3px 1px; border: 1px solid var(--paper-line); font-family: 'Overpass', sans-serif; font-weight: 800; font-size: 9px; line-height: 1; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink); white-space: nowrap; }
 
   .il-head { margin-top: 4px; }
   .il-head ~ .il-head { margin-top: 18px; }
@@ -3506,10 +3511,11 @@
   @container (min-width: 760px) { .pp-skills > .pp-totals { max-width: calc(50% - 20px); } }
   .pp-tot-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .pp-tot-v { font-family: 'Oswald', sans-serif; font-weight: 600; font-size: 30px; line-height: 1.15; color: var(--ink); font-variant-numeric: tabular-nums; }
-  /* A hitter's Approach: two tags, words rather than grades -- cream,
+  /* A hitter's Approach: his tags, words rather than grades -- cream,
      never gold. Each opens a plate of his rates beside the pool's
      medians: on hover where there is one, on keyboard focus, or a tap. */
   .pp-tags { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .pp-tags.is-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .pp-tag { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; }
   .pp-tag-btn {
     margin: 0;
@@ -4642,6 +4648,9 @@
   let lastProfileSeason = null;
   let lastProfileDetail;
   let lastProfileBoard = null;
+  // A hitter's lineup use (getLineupUse): undefined while loading, null
+  // when there's nothing to read.
+  let lastProfileLineup;
   let profileAwardsReady = Promise.resolve();
   // The Game Log's last-five-games cards (undefined until loaded -- they
   // need each game's play-by-play, so they load only once that tab opens).
@@ -9378,9 +9387,12 @@
   function depthPrint(p) {
     return `<button type="button" class="dcf-photo" data-player-id="${p.id}" aria-label="${p.name}" title="${p.name}"><span class="dcf-print"><img src="${headshotUrl(p.id, 120)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"></span></button>`;
   }
+  // A platoon bat's side, filled in once his lineup use is read
+  // (fillDepthLineups): an empty slot until then, and for everyone else.
+  const depthRole = p => `<span class="dcf-role" data-lineup-role="${p.id}"></span>`;
   // A photo card: print, a label (slot, role or the spots he covers), plate.
-  function depthCard(p, label) {
-    return `<div class="dcf-rot">${depthPrint(p)}<span class="dcf-pos">${label}</span>${depthPlate(p)}</div>`;
+  function depthCard(p, label, hitter) {
+    return `<div class="dcf-rot">${depthPrint(p)}<span class="dcf-pos">${label}</span>${depthPlate(p)}${hitter ? depthRole(p) : ''}</div>`;
   }
   function depthCards(list) {
     return `<div class="dcf-rotation">${list.join('') || '<div class="roster-empty">None</div>'}</div>`;
@@ -9409,14 +9421,14 @@
       return `<div class="dcf-spot" style="left:${x}%; top:${y}%">
           ${starter ? depthPrint(starter) : '<span class="dcf-print is-empty"></span>'}
           <span class="dcf-pos">${pos}${covers ? `<span class="dcf-pos-also">${covers.map(c => ` ${c}`).join('')}</span>` : ''}</span>
-          ${starter ? depthPlate(starter) : ''}
+          ${starter ? depthPlate(starter) + depthRole(starter) : ''}
         </div>`;
     }).join('');
     const { rotation, closers, pen } = depthStaff(depth);
     return `<div class="dcf-layout"><div class="dcf">${DEPTH_FIELD_SVG}${spots}</div><div class="dcf-side">
       <section class="tm-sec">
         <div class="pp-skg-head"><span>Bench</span></div>
-        ${depthCards(bench.map(({ p, spots: s }) => depthCard(p, s.join(' '))))}
+        ${depthCards(bench.map(({ p, spots: s }) => depthCard(p, s.join(' '), true)))}
       </section>
       <section class="tm-sec">
         <div class="pp-skg-head"><span>Rotation</span></div>
@@ -9426,6 +9438,22 @@
         <div class="pp-skg-head"><span>Bullpen</span></div>
         ${depthCards([...closers.map(p => depthCard(p, 'CL')), ...pen.map(p => depthCard(p, 'RP'))])}
       </section></div></div>`;
+  }
+
+  // Marks the depth chart's platoon bats once everyone's lineup use is in
+  // (one game log a hitter, his clubs' schedules, one batch of hands).
+  async function fillDepthLineups(depth, season, requestId) {
+    const ids = [...new Set(DEPTH_POSITIONS.flatMap(pos => depthAt(depth, pos).map(p => p.id)))];
+    if (!ids.length) return;
+    const use = await getLineupUse(ids, season);
+    if (requestId !== teamRequestId) return;
+    teamBody.querySelectorAll('[data-lineup-role]').forEach(el => {
+      const u = use[el.dataset.lineupRole];
+      if (!isPlatoonRole(u)) return;
+      el.textContent = u.role;
+      el.classList.add('is-on');
+      el.title = `Started ${u.L[0]} of ${u.L[1]} vs LHP, ${u.R[0]} of ${u.R[1]} vs RHP, last ${u.games} team games`;
+    });
   }
 
   function renderInjuredListRows(list, injuryMap) {
@@ -9478,6 +9506,7 @@
     const view = current ? teamTab.rosterView : 'season';
     const opts = { season };
     let inner;
+    let depthList = null;
     if (view === 'season') {
       // A past season's status is where each player ended up (traded,
       // released), which says nothing about his year here -- list by name.
@@ -9496,7 +9525,7 @@
       if (requestId !== teamRequestId) return;
       if (!list) { teamBody.innerHTML = apiErrorMsg('the roster'); return; }
       list.forEach(p => storeTeamPlayer(p.id, p.name, p.posType === 'Pitcher' || /^(SP|CP)$/.test(p.posAbbr) ? 'P' : p.posAbbr, teamId, season));
-      if (view === 'depth') inner = renderDepthChart(list);
+      if (view === 'depth') { depthList = list; inner = renderDepthChart(list); }
       else if (view === 'il') inner = renderInjuredList(list, injuryMap);
       else inner = renderRosterGroups(list, { ...opts, depth, badges: view === '40man' });
     }
@@ -9504,6 +9533,7 @@
       ? `<div class="pp-tabs tm-roster-tabs" role="tablist">${ROSTER_VIEWS.map(([id, label]) => `<button type="button" class="pp-tab" role="tab" data-roster-view="${id}" aria-selected="${id === view}">${label}</button>`).join('')}</div>`
       : `<div class="pp-skg-head tm-roster-title"><span>${season} Roster</span><em>Everyone who played</em></div>`;
     teamBody.innerHTML = `<div class="sheet tm">${tabs}${inner}</div>`;
+    if (depthList) fillDepthLineups(depthList, season, requestId);
   }
 
   // ---- Stats ----
@@ -12905,6 +12935,171 @@
     return tags;
   }
 
+  // ---- Lineup ----
+  // How a hitter is used, read from his last LINEUP_WINDOW team games on
+  // whatever clubs he played for (a season too short reaches back into the
+  // last): whether he was in the starting lineup, by the hand of the
+  // opposing starter. Usage rather than results: a split line against
+  // lefties is a small, noisy sample and shaped by the platoon itself,
+  // while who starts is the club's own call.
+  const LINEUP_WINDOW = 40;
+  // A run of team games this long without him in any of them is time away
+  // (injured, optioned), not a platoon's days off: a vs-LHP bat would
+  // almost surely have started against a lefty in it.
+  const LINEUP_ABSENT_RUN = 10;
+  // Platoon: starts nearly every game against one hand, and far fewer
+  // against the other, with enough of each to tell.
+  const LINEUP_STRONG = 0.75;
+  const LINEUP_GAP = 0.5;
+  const LINEUP_SIDE_MIN = 4;
+  const LINEUP_EVERYDAY = 0.8;
+  const LINEUP_BENCH = 0.25;
+
+  // A club's finished regular-season games with each side's starting
+  // pitcher and lineup (~90 KB a season with fields=).
+  const lineupScheduleCache = {};
+  async function getTeamLineups(teamId, season) {
+    const key = `${teamId}-${season}`;
+    const cached = lineupScheduleCache[key];
+    if (cached && (Number(season) < new Date().getFullYear() || Date.now() - cached.at < SCHEDULE_LIVE_TTL_MS)) return cached.games;
+    return once(`lineups-${key}`, async () => {
+      try {
+        const fields = 'dates,games,gamePk,officialDate,status,abstractGameState,teams,away,home,team,id,probablePitcher,lineups,homePlayers,awayPlayers';
+        const res = await fetch(`https://statsapi.mlb.com/api/v1/schedule?sportId=1&teamId=${teamId}&season=${season}&gameType=R&hydrate=probablePitcher,lineups&fields=${fields}`);
+        if (!res.ok) return null;
+        const data = await res.json();
+        const seen = new Set();
+        const games = [];
+        (data.dates || []).forEach(d => d.games.forEach(g => {
+          // A postponed game is listed again on its make-up date.
+          if (g.status.abstractGameState !== 'Final' || seen.has(g.gamePk)) return;
+          seen.add(g.gamePk);
+          const side = g.teams.home.team.id === Number(teamId) ? 'home' : 'away';
+          const opp = side === 'home' ? 'away' : 'home';
+          const sp = g.teams[opp].probablePitcher && g.teams[opp].probablePitcher.id;
+          const lineup = ((g.lineups || {})[`${side}Players`] || []).map(p => p.id);
+          if (sp && lineup.length) games.push({ date: g.officialDate, pk: g.gamePk, sp, lineup });
+        }));
+        lineupScheduleCache[key] = { games, at: Date.now() };
+        return games;
+      } catch (e) {
+        return null;
+      }
+    });
+  }
+
+  // Which games he appeared in, and for which club.
+  const lineupLogCache = {};
+  async function getLineupGameLog(personId, season) {
+    const key = `${personId}-${season}`;
+    const cached = lineupLogCache[key];
+    if (cached && (Number(season) < new Date().getFullYear() || Date.now() - cached.at < SCHEDULE_LIVE_TTL_MS)) return cached.apps;
+    return once(`lineuplog-${key}`, async () => {
+      try {
+        const res = await fetch(`https://statsapi.mlb.com/api/v1/people/${personId}/stats?stats=gameLog&group=hitting&season=${season}&gameType=R&fields=stats,splits,date,team,id,game,gamePk`);
+        if (!res.ok) return null;
+        const data = await res.json();
+        const splits = (data.stats && data.stats[0] && data.stats[0].splits) || [];
+        const apps = splits.filter(s => s.team && s.game).map(s => ({ date: s.date, team: s.team.id, pk: s.game.gamePk }));
+        lineupLogCache[key] = { apps, at: Date.now() };
+        return apps;
+      } catch (e) {
+        return null;
+      }
+    });
+  }
+
+  // His club's games over one season, from his first game with each club
+  // to his last, less long runs without him; each { sp, started }.
+  async function getSeasonLineupGames(personId, season) {
+    const apps = await getLineupGameLog(personId, season);
+    if (!apps) return null;
+    if (!apps.length) return [];
+    const stints = [];
+    apps.forEach(a => {
+      const last = stints[stints.length - 1];
+      if (last && last.team === a.team) last.to = a.date;
+      else stints.push({ team: a.team, from: a.date, to: a.date });
+    });
+    const schedules = await Promise.all(stints.map(s => getTeamLineups(s.team, season)));
+    if (schedules.some(s => !s)) return null;
+    const played = new Set(apps.map(a => a.pk));
+    const games = [];
+    stints.forEach((s, i) => {
+      let away = [];
+      schedules[i].filter(g => g.date >= s.from && g.date <= s.to).forEach(g => {
+        if (!played.has(g.pk)) { away.push(g); return; }
+        if (away.length < LINEUP_ABSENT_RUN) away.forEach(x => games.push({ sp: x.sp, started: false }));
+        away = [];
+        games.push({ sp: g.sp, started: g.lineup.includes(personId) });
+      });
+    });
+    return games;
+  }
+
+  const pitchHandCache = {};
+  async function getPitchHands(ids) {
+    const need = [...new Set(ids)].filter(id => pitchHandCache[id] === undefined);
+    for (let i = 0; i < need.length; i += 150) {
+      try {
+        const res = await fetch(`https://statsapi.mlb.com/api/v1/people?personIds=${need.slice(i, i + 150).join(',')}&fields=people,id,pitchHand,code`);
+        if (!res.ok) continue;
+        const data = await res.json();
+        (data.people || []).forEach(p => { pitchHandCache[p.id] = (p.pitchHand && p.pitchHand.code) || null; });
+      } catch (e) { /* those starters just go uncounted */ }
+    }
+  }
+
+  // Each hitter's lineup use, by id: { L: [starts, games], R: [...], role }
+  // or null where there's nothing to read. One batch of pitcher hands
+  // covers everyone asked about.
+  async function getLineupUse(personIds, season) {
+    const windows = await Promise.all(personIds.map(async id => {
+      let games = await getSeasonLineupGames(id, season);
+      if (games && games.length < LINEUP_WINDOW) {
+        const before = await getSeasonLineupGames(id, Number(season) - 1);
+        if (before) games = [...before, ...games];
+      }
+      return games ? games.slice(-LINEUP_WINDOW) : null;
+    }));
+    await getPitchHands(windows.flatMap(w => (w || []).map(g => g.sp)));
+    const out = {};
+    personIds.forEach((id, i) => { out[id] = windows[i] ? buildLineupUse(windows[i]) : null; });
+    return out;
+  }
+
+  function buildLineupUse(games) {
+    const use = { L: [0, 0], R: [0, 0] };
+    games.forEach(g => {
+      const hand = pitchHandCache[g.sp];
+      if (hand !== 'L' && hand !== 'R') return;
+      use[hand][1] += 1;
+      if (g.started) use[hand][0] += 1;
+    });
+    const rate = h => (use[h][1] ? use[h][0] / use[h][1] : 0);
+    const enough = use.L[1] >= LINEUP_SIDE_MIN && use.R[1] >= LINEUP_SIDE_MIN;
+    const all = use.L[1] + use.R[1];
+    if (!all) return null;
+    const overall = (use.L[0] + use.R[0]) / all;
+    let role = 'Part-Time';
+    if (enough && rate('L') >= LINEUP_STRONG && rate('L') - rate('R') >= LINEUP_GAP) role = 'vs LHP';
+    else if (enough && rate('R') >= LINEUP_STRONG && rate('R') - rate('L') >= LINEUP_GAP) role = 'vs RHP';
+    else if (rate('L') >= LINEUP_EVERYDAY && rate('R') >= LINEUP_EVERYDAY) role = 'Everyday';
+    else if (overall <= LINEUP_BENCH) role = 'Bench';
+    return { ...use, games: all, role };
+  }
+
+  const isPlatoonRole = use => !!use && (use.role === 'vs LHP' || use.role === 'vs RHP');
+
+  function buildLineupTag(use) {
+    const cell = ([s, g]) => `${s} of ${g}`;
+    return {
+      key: 'lineup', title: 'Lineup', lines: [use.role], head: ['Started'],
+      rows: [{ label: 'vs LHP', cells: [cell(use.L)] }, { label: 'vs RHP', cells: [cell(use.R)] }],
+      foot: `Last ${use.games} team games`
+    };
+  }
+
   function pitcherSkillFields(personId, seasonStat, pool, inPool, savant) {
     const me = seasonStat;
     const pitching = [
@@ -13086,7 +13281,7 @@
     if (!pitcher) {
       const { hitting, tools } = hitterSkillFields(person, s, pool, inPool, savant);
       return {
-        tagSlots: [['decisions', 'Decisions'], ['batted', 'Batted Ball']],
+        tagSlots: [['decisions', 'Decisions'], ['batted', 'Batted Ball'], ['lineup', 'Lineup']],
         groups: [{ title: 'Hitting', skills: hitting.map(k => (pending && k.savant ? { name: k.name, pending: true } : k)) }, { title: 'Tools', skills: wait(tools) }],
         // Before Statcast both tags are dashed, like the tiles.
         tags: pending ? 'pending' : (savantData ? buildHitterTags(person.id, pool, inPool, savant) : []),
@@ -13104,7 +13299,9 @@
     };
   }
 
-  function renderProfileBoard(board) {
+  // lineup: the hitter's lineup use, which loads on its own (undefined
+  // while it does).
+  function renderProfileBoard(board, lineup) {
     const skill = k => {
       if (k.pending) return `<div class="pp-sk"><span class="pp-sk-name">${k.name}</span><span class="pp-sk-score is-wait">&#160;</span><span class="pp-sk-stat">&#160;</span></div>`;
       if (k.pct == null) return `<div class="pp-sk"><span class="pp-sk-name">${k.name}</span><span class="pp-sk-score is-none">&#8212;</span><span class="pp-sk-stat">&#160;</span></div>`;
@@ -13126,13 +13323,17 @@
     // Every slot is drawn whether or not it has a tag: waiting, dashed, or
     // the word.
     const tagSlot = (key, title) => {
+      if (key === 'lineup') {
+        if (lineup === undefined) return `<div class="pp-tag"><span class="pp-sk-name">${title}</span><span class="pp-tag-wait">&#160;</span></div>`;
+        return lineup ? tag(buildLineupTag(lineup)) : `<div class="pp-tag"><span class="pp-sk-name">${title}</span><span class="pp-tag-none">&#8212;</span></div>`;
+      }
       if (board.tags === 'pending') return `<div class="pp-tag"><span class="pp-sk-name">${title}</span><span class="pp-tag-wait">&#160;</span></div>`;
       const t = board.tags.find(x => x.key === key);
       return t ? tag(t) : `<div class="pp-tag"><span class="pp-sk-name">${title}</span><span class="pp-tag-none">&#8212;</span></div>`;
     };
     const tags = board.tags ? `<section class="pp-skg">
         <div class="pp-skg-head"><span>Approach</span></div>
-        <div class="pp-tags">${board.tagSlots.map(([k, t]) => tagSlot(k, t)).join('')}</div>
+        <div class="pp-tags${board.tagSlots.length > 2 ? ' is-three' : ''}">${board.tagSlots.map(([k, t]) => tagSlot(k, t)).join('')}</div>
       </section>` : '';
     const group = g => `<section class="pp-skg">
       <div class="pp-skg-head"><span>${g.title}</span></div>
@@ -15170,7 +15371,7 @@
     if (detail === null) return apiErrorMsg('season stats');
     if (tab === 'ov') {
       if (!detail.seasonStat) return `<div class="pitch-empty">No ${lastProfileSeason} stats.</div>`;
-      return lastProfileBoard ? renderProfileBoard(lastProfileBoard) : '<div class="mlb-status-msg">Loading season stats&#8230;</div>';
+      return lastProfileBoard ? renderProfileBoard(lastProfileBoard, lastProfileLineup) : '<div class="mlb-status-msg">Loading season stats&#8230;</div>';
     }
     if (tab === 'starts') return renderStartsChart(profileStarts(detail.gameLog));
     if (tab === 'log') return renderProfileGameLog(detail.gameLog, pitcher);
@@ -15370,6 +15571,13 @@
     const type = person.primaryPosition && person.primaryPosition.type;
     const fielder = type === 'Outfielder' || type === 'Infielder' || type === 'Catcher';
     const savantPromise = getSavantSkillData(season, pitcher, type === 'Catcher', fielder);
+    if (!pitcher) {
+      getLineupUse([personId], season).then(use => {
+        if (requestId !== playerProfileRequestId) return;
+        lastProfileLineup = use[personId] || null;
+        rerenderPlayerProfile();
+      });
+    }
     const detail = await getPlayerSeasonDetail(personId, season, pitcher ? 'pitching' : 'hitting');
     await profileAwardsReady;
     if (requestId !== playerProfileRequestId) return;
@@ -15449,6 +15657,7 @@
     lastProfileLeagueWoba = {};
     lastProfileDetail = undefined;
     lastProfileBoard = null;
+    lastProfileLineup = undefined;
     lastProfileRecent = undefined;
     lastProfileScores = {};
     profileRecentRequested = false;
