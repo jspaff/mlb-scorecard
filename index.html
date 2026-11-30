@@ -2053,6 +2053,11 @@
   .dcf-photo:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
   .dcf-pos { font-family: 'Overpass', sans-serif; font-weight: 800; font-size: 9px; letter-spacing: 0.1em; color: var(--gold); line-height: 1; margin-top: 1px; }
   .dcf-spot .player-name-btn, .dcf-rot .player-name-btn { font-size: 10px; padding: 1px 5px; }
+  /* On the field the plates (and a platoon tag) sit over the chalk, so they
+     take the shared 8% cream wash as a solid fill -- see-through, the base
+     paths ran through 2B and SS. */
+  .dcf-spot .player-name-btn, .dcf-spot .dcf-role.is-on { background: #4a5143; }
+  .dcf-spot .player-name-btn:hover, .dcf-spot .player-name-btn:focus-visible { background: var(--gold); }
   @container (min-width: 520px) {
     .dcf-spot { width: 120px; }
     .dcf-print { width: 58px; }
