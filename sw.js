@@ -7,7 +7,8 @@
 // cache-first with a background refresh -- still bump this on every deploy
 // that changes index.html, manifest.json, or the icons, so activate clears
 // the old cache and install re-fetches the whole shell.
-const CACHE_NAME = 'mlb-scorecard-v372';
+const CACHE_NAME = 'mlb-scorecard-v373';
+const NAV_TIMEOUT_MS = 4000;
 const APP_SHELL = [
   './',
   './index.html',
@@ -42,15 +43,25 @@ self.addEventListener('fetch', (event) => {
   // contracts.json changes with each merged update, so like the page it
   // goes network-first, the cached copy only for offline.
   if (request.mode === 'navigate' || new URL(request.url).pathname.endsWith('/contracts.json')) {
-    event.respondWith(
-      fetch(request, { cache: 'no-cache' }).then((response) => {
-        if (response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-        }
-        return response;
-      }).catch(() => caches.match(request).then((cached) => cached || caches.match('./index.html')))
-    );
+    // A connection that stalls rather than fails never rejects, which left the
+    // installed app on its splash screen; after NAV_TIMEOUT_MS the cached copy
+    // answers instead, and the network response still refreshes the cache.
+    const fromCache = () => caches.match(request).then((cached) => cached || caches.match('./index.html'));
+    const network = fetch(request, { cache: 'no-cache' }).then((response) => {
+      if (response.ok) {
+        const copy = response.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+      }
+      return response;
+    });
+    event.waitUntil(network.catch(() => {}));
+    event.respondWith(new Promise((resolve) => {
+      let settled = false;
+      const answer = (r) => { if (!settled && r) { settled = true; resolve(r); } };
+      const timer = setTimeout(() => fromCache().then((cached) => answer(cached)), NAV_TIMEOUT_MS);
+      network.then((response) => { clearTimeout(timer); answer(response); })
+        .catch(() => { clearTimeout(timer); fromCache().then((cached) => answer(cached || Response.error())); });
+    }));
     return;
   }
 

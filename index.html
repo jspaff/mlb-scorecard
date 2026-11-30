@@ -15,9 +15,10 @@
 <meta name="apple-mobile-web-app-title" content="Scorecard">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- Not an @import or a plain stylesheet link: either blocks first paint, so a stalled
+     fonts.googleapis.com left the installed app on its splash screen. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Overpass:wght@600;700;800&family=Special+Elite&display=swap" media="print" onload="this.media='all'">
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Overpass:wght@600;700;800&family=Special+Elite&display=swap');
-
   html, body { margin: 0; padding: 0; background: var(--frame, #54796d); }
 
   /* The page is dark, so ask the browser for the dark variant of anything
