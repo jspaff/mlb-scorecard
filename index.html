@@ -1753,35 +1753,29 @@
     .gt-res b { font-size: 10px; }
     .gt-play { height: 20px; font-size: 9px; }
   }
-  /* The division: a small standings board, this team in gold wash. */
-  /* The division as the Monster's scoreboard: names in white block
-     capitals, each number on its own recessed plate. */
+  /* The division as a small scoreboard: names on hung plates, as in
+     Standings, each number on its own recessed plate. This team in gold wash. */
   .tdv { display: grid; gap: 4px; }
-  .tdv-row { display: grid; grid-template-columns: minmax(0, 1fr) 40px 40px 44px 30px; align-items: center; gap: 4px; width: 100%; padding: 3px 8px; background: none; border: 0; color: var(--ink); text-align: left; font: inherit; cursor: pointer; }
-  .tdv-row:not(.tdv-head):hover .tdv-team { color: var(--gold); }
-  .tdv-row:focus-visible { outline: 2px solid var(--gold); outline-offset: 0; }
-  .tdv-row.is-this, .tdv-row.is-this:hover { background: var(--wash); cursor: default; }
+  .tdv-row { display: grid; grid-template-columns: minmax(0, 1fr) 40px 40px 44px 30px; align-items: center; gap: 4px; width: 100%; padding: 3px 8px; color: var(--ink); }
+  .tdv-row.is-this { background: var(--wash); }
   /* The team chart's head: the season as a gold kicker, the record big. */
   .tc-sub { display: flex; align-items: baseline; gap: 8px; }
   .tc-season { font-family: 'Overpass', sans-serif; font-weight: 800; font-size: 10px; letter-spacing: 0.1em; color: var(--gold); }
   .tc-rec { font-family: 'Oswald', sans-serif; font-weight: 600; font-size: 20px; color: var(--ink); font-variant-numeric: tabular-nums; }
-  .tdv-row.is-this:hover .tdv-team { color: var(--ink); }
   .tdv-head { padding-top: 0; padding-bottom: 0; cursor: default; }
   .tdv-head > span { text-align: center; font-family: 'Overpass', sans-serif; font-weight: 800; font-size: 9px; letter-spacing: 0.08em; color: var(--ink-soft); }
-  .tdv-team { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 4px; font-family: 'Oswald', sans-serif; font-weight: 600; font-size: 16px; letter-spacing: 0.06em; text-transform: uppercase; }
+  .tdv-team { display: flex; min-width: 0; }
+  .tdv-team > .team-plate { flex: 0 1 112px; min-width: 0; padding: 3px 8px; }
   .tdv-slot { display: block; padding: 3px 0 2px; border-radius: 2px; background: rgba(0, 0, 0, 0.26); box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.5), inset 0 -1px 1px rgba(255, 255, 255, 0.05); text-align: center; font-family: 'Oswald', sans-serif; font-weight: 500; font-size: 16px; line-height: 1.25; font-variant-numeric: tabular-nums; color: var(--ink); }
   .tdv-slot.is-soft { color: var(--ink-soft); }
   .tdv-half { font-style: normal; font-size: 0.85em; }
   .tdv-tagc { text-align: center; }
   .tdv-tag { font-style: normal; padding: 2px 3px 1px; border: 1px solid var(--paper-line); font-family: 'Overpass', sans-serif; font-weight: 800; font-size: 9px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink); }
-  .tdv-short { display: none; }
-  /* A narrow phone: smaller plates, and Arizona as MLB's own "D-backs". */
+  /* A narrow phone: smaller plates. */
   @container (max-width: 340px) {
     .tdv-row { grid-template-columns: minmax(0, 1fr) 32px 32px 38px 26px; gap: 3px; padding: 3px 6px; }
     .tdv-slot { font-size: 14px; }
-    .tdv-team { padding-left: 2px; font-size: 16px; letter-spacing: 0.04em; }
     .tdv-tag { padding: 1px 2px 0; font-size: 9px; letter-spacing: 0.02em; }
-    .tdv-full { display: none; } .tdv-short { display: inline; }
   }
   .pp-tabs.tm-roster-tabs { margin-top: -6px; }
   /* Next game: a card that opens the scorecard. */
@@ -2377,7 +2371,8 @@
     text-overflow: ellipsis;
   }
   .standings-num { width: 38px; text-align: center; font-family: 'Overpass', sans-serif; font-weight: 700; }
-  button.standings-team-btn {
+  button.standings-team-btn,
+  button.team-plate {
     position: relative;
     flex: 1;
     display: inline-block;
@@ -2401,7 +2396,9 @@
     transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
   }
   button.standings-team-btn:hover,
-  button.standings-team-btn:focus-visible {
+  button.standings-team-btn:focus-visible,
+  button.team-plate:hover,
+  button.team-plate:focus-visible {
     background: var(--gold);
     border-color: var(--gold);
     color: var(--paper);
@@ -3092,7 +3089,9 @@
   .player-name-btn::before,
   .player-name-btn::after,
   button.standings-team-btn::before,
-  button.standings-team-btn::after {
+  button.standings-team-btn::after,
+  button.team-plate::before,
+  button.team-plate::after {
     content: '';
     position: absolute;
     top: 1.5px;
@@ -3104,9 +3103,11 @@
     pointer-events: none;
   }
   .player-name-btn::before,
-  button.standings-team-btn::before { left: 2.5px; }
+  button.standings-team-btn::before,
+  button.team-plate::before { left: 2.5px; }
   .player-name-btn::after,
-  button.standings-team-btn::after { right: 2.5px; }
+  button.standings-team-btn::after,
+  button.team-plate::after { right: 2.5px; }
 
   .player-stat-line {
     display: flex;
@@ -8524,7 +8525,7 @@
   }
   // The division as a small scoreboard in the Monster's style, this team
   // washed in gold. A row opens that team's Overview.
-  function renderDivisionTable(records, teamId) {
+  function renderDivisionTable(records, teamId, season) {
     const rows = (records || []).slice().sort((a, b) => (parseInt(a.divisionRank, 10) || 99) - (parseInt(b.divisionRank, 10) || 99));
     const tag = r => (r.divisionChamp || /[yz]/.test(r.clinchIndicator || '')) ? 'Div'
       : r.clinchIndicator === 'w' ? 'WC' : r.clinchIndicator === 'x' ? 'In' : '';
@@ -8532,12 +8533,17 @@
         <div class="tdv-row tdv-head"><span></span><span>W</span><span>L</span><span>GB</span><span></span></div>
         ${rows.map(r => {
           const t = tag(r);
-          return `<button type="button" class="tdv-row${r.team.id === Number(teamId) ? ' is-this' : ''}" data-team-pick="${r.team.id}">
-            <span class="tdv-team">${r.team.id === 109 ? '<span class="tdv-full">Diamondbacks</span><span class="tdv-short">D-backs</span>' : TEAM_NICKNAMES[r.team.id] || r.team.name}</span>
+          const self = r.team.id === Number(teamId);
+          const name = r.team.id === 109 ? 'D-backs' : TEAM_NICKNAMES[r.team.id] || r.team.name;
+          // This team's plate opens its chart, as its plate does in Standings;
+          // the others open their Overview.
+          const go = self ? `data-team-chart="${r.team.id}" data-season="${season}"` : `data-team-pick="${r.team.id}"`;
+          return `<div class="tdv-row${self ? ' is-this' : ''}">
+            <span class="tdv-team"><button type="button" class="team-plate" ${go} title="${r.team.name}">${name}</button></span>
             <span class="tdv-slot">${r.wins}</span><span class="tdv-slot">${r.losses}</span>
             <span class="tdv-slot is-soft">${monsterGamesBack(r.gamesBack)}</span>
             <span class="tdv-tagc">${t ? `<em class="tdv-tag">${t}</em>` : ''}</span>
-          </button>`;
+          </div>`;
         }).join('')}
       </div>`;
   }
@@ -8564,7 +8570,7 @@
       else if (ci === 'w') plates.push(plate(final ? 'Wild Card' : 'Clinched Wild Card'));
       else if (ci === 'x') plates.push(plate('Clinched a Berth'));
       recBig = `<span class="tm-wl">${rec.wins}<b>-</b>${rec.losses}</span><span class="tm-pct">${rec.winningPercentage || ''}<i>&#8250;</i></span>`;
-      if (record.division) division = `<section class="tm-sec tm-o-div"><div class="pp-skg-head"><span>${div}</span></div>${renderDivisionTable(record.division, teamId)}</section>`;
+      if (record.division) division = `<section class="tm-sec tm-o-div"><div class="pp-skg-head"><span>${div}</span></div>${renderDivisionTable(record.division, teamId, season)}</section>`;
     }
     if (october && october.champion) plates.push(plate(`${season} World Series Champions`, true));
     else if (october && october.pennant) plates.push(plate(`${record && record.leagueId === 104 ? 'NL' : 'AL'} Pennant`));
