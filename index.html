@@ -51,8 +51,8 @@
        and gold is left to the data that earns it. */
     --title-rule: rgba(243, 236, 219, 0.35);
     /* The one gold wash: what's chosen or yours -- the active segment or
-       chip, a hover, your team's score box, today, the pitch in view. A row
-       of plates marks your team with a gold rule instead. */
+       chip, a hover, your team's box, today, the pitch in view. A row of
+       plates doesn't mark your team at all. */
     --wash: rgba(217, 169, 26, 0.15);
     /* A nameplate's face: the cream wash it used to be (8% over the board),
        made solid, so a plate hung over a drawing (the depth chart's chalk)
@@ -1755,11 +1755,9 @@
     .gt-play { height: 20px; font-size: 9px; }
   }
   /* The division as a small scoreboard: names on hung plates, as in
-     Standings, each number on its own recessed plate. This team gets the
-     gold rule at its edge, like your team in Standings. */
+     Standings, each number on its own recessed plate. */
   .tdv { display: grid; gap: 4px; }
   .tdv-row { display: grid; grid-template-columns: minmax(0, 1fr) 40px 40px 44px 30px; align-items: center; gap: 4px; width: 100%; padding: 3px 8px; color: var(--ink); }
-  .tdv-row.is-this { box-shadow: inset 3px 0 0 var(--gold); }
   /* The team chart's head: the season as a gold kicker, the record big. */
   .tc-sub { display: flex; align-items: baseline; gap: 8px; }
   .tc-season { font-family: 'Overpass', sans-serif; font-weight: 800; font-size: 10px; letter-spacing: 0.1em; color: var(--gold); }
@@ -2150,13 +2148,10 @@
      numbers squared up at the right -- a stretched plate read as a bar. */
   .standings-row > .standings-team { flex: 0 1 104px; margin-right: auto; }
   .standings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 48px; max-width: 920px; margin: 0 auto; }
-  /* The user's own team: a gold rule down the row's left edge, the active
-     tab's underline on its side -- trim, never a gold value, since picking
-     a team isn't the team earning anything. The standings row's plate
-     starts at its edge, so its rule hangs just outside. */
-  .standings-row { position: relative; }
-  .standings-row.is-my-team::before { content: ''; position: absolute; top: 0; bottom: 0; left: -8px; width: 3px; background: var(--gold); }
-  .pb-team.is-my-team { box-shadow: inset 3px 0 0 var(--gold); }
+  /* The user's own team in the bracket: the gold wash, as on any box of
+     theirs. A row of plates gets no mark -- a solid plate on a tinted row
+     read as a hole in it. */
+  .pb-team.is-my-team { background: var(--wash); }
 
   /* Postseason bracket. Each league is a 3-column grid (WC, DS, LCS) of two
      equal rows, so a DS sits beside the WC that feeds it and the LCS spans
@@ -6150,7 +6145,7 @@
     const teamName = (tr.team && tr.team.name) || '';
     const lastTen = ((tr.records && tr.records.splitRecords) || []).find(r => r.type === 'lastTen');
     const l10 = lastTen ? `${lastTen.wins}-${lastTen.losses}` : '&#8212;';
-    return `<div class="standings-row${teamId === myTeamId() ? ' is-my-team' : ''}">
+    return `<div class="standings-row">
       <button type="button" class="standings-team standings-team-btn" data-team-id="${teamId}" data-team-name="${teamName}">${teamName}</button>
       <span class="standings-num sn-w">${tr.wins ?? 0}</span>
       <span class="standings-num sn-l">${tr.losses ?? 0}</span>
@@ -8543,7 +8538,7 @@
           // This team's plate opens its chart, as its plate does in Standings;
           // the others open their Overview.
           const go = self ? `data-team-chart="${r.team.id}" data-season="${season}"` : `data-team-pick="${r.team.id}"`;
-          return `<div class="tdv-row${self ? ' is-this' : ''}">
+          return `<div class="tdv-row">
             <span class="tdv-team"><button type="button" class="team-plate" ${go} title="${r.team.name}">${name}</button></span>
             <span class="tdv-slot">${r.wins}</span><span class="tdv-slot">${r.losses}</span>
             <span class="tdv-slot is-soft">${monsterGamesBack(r.gamesBack)}</span>
