@@ -9445,17 +9445,29 @@
       </section>
       <section class="tm-sec">
         <div class="pp-skg-head"><span>Bullpen</span></div>
-        ${depthCards([...closers.map(p => depthCard(p, 'CL')), ...pen.map(p => depthCard(p, 'RP'))])}
+        ${depthCards([...closers.map(p => depthCard(p, 'CL')), ...pen.map(p => depthCard(p, `<span data-pen-role="${p.id}">RP</span>`))])}
       </section></div></div>`;
   }
 
   // Marks the depth chart's platoon bats once everyone's lineup use is in
-  // (one game log a hitter, his clubs' schedules, one batch of hands).
+  // (one game log a hitter, his clubs' schedules, one batch of hands), and
+  // its relievers' roles (one game log each).
   async function fillDepthLineups(depth, season, requestId) {
     const ids = [...new Set(DEPTH_POSITIONS.flatMap(pos => depthAt(depth, pos).map(p => p.id)))];
-    if (!ids.length) return;
-    const use = await getLineupUse(ids, season);
+    const penIds = depthStaff(depth).pen.map(p => p.id);
+    const [use, roles] = await Promise.all([
+      ids.length ? getLineupUse(ids, season) : {},
+      penIds.length ? getPitcherRoles(penIds, season) : {}
+    ]);
     if (requestId !== teamRequestId) return;
+    // A reliever's "RP" becomes his role where it's more than middle
+    // relief; the depth chart's own closer keeps its CL.
+    teamBody.querySelectorAll('[data-pen-role]').forEach(el => {
+      const r = roles[el.dataset.penRole];
+      if (!r || r.role === 'Middle Relief') return;
+      el.textContent = ROLE_ABBR[r.role];
+      el.title = r.role;
+    });
     teamBody.querySelectorAll('[data-lineup-role]').forEach(el => {
       const u = use[el.dataset.lineupRole];
       if (!isPlatoonRole(u)) return;
@@ -12956,6 +12968,12 @@
   // (injured, optioned), not a platoon's days off: a vs-LHP bat would
   // almost surely have started against a lefty in it.
   const LINEUP_ABSENT_RUN = 10;
+  // A shorter run is time away too (a day-to-day injury, which leaves no
+  // transaction) when it takes in starters of both hands -- a platoon bat
+  // would have started against his side -- and he had started nearly
+  // every one of the games just before it, which a bench player hadn't.
+  const LINEUP_ABSENT_SHORT = 5;
+  const LINEUP_ABSENT_LOOKBACK = 10;
   // Platoon: starts nearly every game against one hand, and far fewer
   // against the other, with enough of each to tell.
   const LINEUP_STRONG = 0.75;
@@ -13019,7 +13037,7 @@
   }
 
   // His club's games over one season, from his first game with each club
-  // to his last, less long runs without him; each { sp, started }.
+  // to his last; each { sp, started, played }.
   async function getSeasonLineupGames(personId, season) {
     const apps = await getLineupGameLog(personId, season);
     if (!apps) return null;
@@ -13033,17 +13051,31 @@
     const schedules = await Promise.all(stints.map(s => getTeamLineups(s.team, season)));
     if (schedules.some(s => !s)) return null;
     const played = new Set(apps.map(a => a.pk));
-    const games = [];
-    stints.forEach((s, i) => {
-      let away = [];
-      schedules[i].filter(g => g.date >= s.from && g.date <= s.to).forEach(g => {
-        if (!played.has(g.pk)) { away.push(g); return; }
-        if (away.length < LINEUP_ABSENT_RUN) away.forEach(x => games.push({ sp: x.sp, started: false }));
-        away = [];
-        games.push({ sp: g.sp, started: g.lineup.includes(personId) });
-      });
+    return stints.flatMap((s, i) => schedules[i].filter(g => g.date >= s.from && g.date <= s.to)
+      .map(g => ({ sp: g.sp, started: g.lineup.includes(personId), played: played.has(g.pk) })));
+  }
+
+  // His games less his time away (see LINEUP_ABSENT_RUN); needs the
+  // starters' hands in.
+  function buildLineupPresent(games) {
+    const kept = [];
+    let away = [];
+    const close = () => {
+      const hands = new Set(away.map(g => pitchHandCache[g.sp]));
+      const before = kept.slice(-LINEUP_ABSENT_LOOKBACK);
+      const regular = before.length >= LINEUP_ABSENT_SHORT && before.filter(g => g.started).length / before.length >= LINEUP_EVERYDAY;
+      const gone = away.length >= LINEUP_ABSENT_RUN
+        || (away.length >= LINEUP_ABSENT_SHORT && hands.has('L') && hands.has('R') && regular);
+      if (!gone) kept.push(...away);
+      away = [];
+    };
+    games.forEach(g => {
+      if (g.played) { close(); kept.push(g); } else away.push(g);
     });
-    return games;
+    // A season's games run from his first to his last, so a run always
+    // ends with a game he played in.
+    close();
+    return kept;
   }
 
   const pitchHandCache = {};
@@ -13063,15 +13095,17 @@
   // or null where there's nothing to read. One batch of pitcher hands
   // covers everyone asked about.
   async function getLineupUse(personIds, season) {
-    const windows = await Promise.all(personIds.map(async id => {
-      let games = await getSeasonLineupGames(id, season);
-      if (games && games.length < LINEUP_WINDOW) {
-        const before = await getSeasonLineupGames(id, Number(season) - 1);
-        if (before) games = [...before, ...games];
-      }
-      return games ? games.slice(-LINEUP_WINDOW) : null;
-    }));
-    await getPitchHands(windows.flatMap(w => (w || []).map(g => g.sp)));
+    const starters = list => getPitchHands(list.flatMap(g => (g || []).map(x => x.sp)));
+    const current = await Promise.all(personIds.map(id => getSeasonLineupGames(id, season)));
+    await starters(current);
+    let present = current.map(g => (g ? buildLineupPresent(g) : null));
+    const short = personIds.map((id, i) => present[i] && present[i].length < LINEUP_WINDOW);
+    if (short.some(Boolean)) {
+      const before = await Promise.all(personIds.map((id, i) => (short[i] ? getSeasonLineupGames(id, Number(season) - 1) : null)));
+      await starters(before);
+      present = present.map((g, i) => (before[i] ? buildLineupPresent([...before[i], ...current[i]]) : g));
+    }
+    const windows = present.map(g => (g ? g.slice(-LINEUP_WINDOW) : null));
     const out = {};
     personIds.forEach((id, i) => { out[id] = windows[i] ? buildLineupUse(windows[i]) : null; });
     return out;
@@ -13107,6 +13141,91 @@
       rows: [{ label: 'vs LHP', cells: [cell(use.L)] }, { label: 'vs RHP', cells: [cell(use.R)] }],
       foot: `Last ${use.games} team games`
     };
+  }
+
+  // ---- Role ----
+  // A pitcher's counterpart to Lineup: how he's used, from his last
+  // ROLE_WINDOW appearances on whatever clubs he pitched for (a season too
+  // short reaches back into the last) -- starts, and in relief his saves,
+  // holds and length.
+  const ROLE_WINDOW = 25;
+  const ROLE_MIN = 5;
+  const ROLE_STARTER = 0.8;
+  const ROLE_SWING = 0.25;
+  // Shares of his relief outings.
+  const ROLE_CLOSER_SAVES = 0.3;
+  const ROLE_SETUP_HOLDS = 0.3;
+  // Outs a relief outing on average (1.1 innings and a half).
+  const ROLE_LONG_OUTS = 4.5;
+  // An opener's starts average under two innings.
+  const ROLE_OPENER_OUTS = 6;
+  const ROLE_ABBR = { Starter: 'SP', Opener: 'OP', Swingman: 'SW', Closer: 'CL', Setup: 'SU', 'Long Relief': 'LR', 'Middle Relief': 'RP' };
+
+  const roleLogCache = {};
+  async function getRoleGameLog(personId, season) {
+    const key = `${personId}-${season}`;
+    const cached = roleLogCache[key];
+    if (cached && (Number(season) < new Date().getFullYear() || Date.now() - cached.at < SCHEDULE_LIVE_TTL_MS)) return cached.apps;
+    return once(`rolelog-${key}`, async () => {
+      try {
+        const res = await fetch(`https://statsapi.mlb.com/api/v1/people/${personId}/stats?stats=gameLog&group=pitching&season=${season}&gameType=R&fields=stats,splits,stat,gamesStarted,saves,saveOpportunities,holds,gamesFinished,outs`);
+        if (!res.ok) return null;
+        const data = await res.json();
+        const apps = ((data.stats && data.stats[0] && data.stats[0].splits) || []).map(s => s.stat || {});
+        roleLogCache[key] = { apps, at: Date.now() };
+        return apps;
+      } catch (e) {
+        return null;
+      }
+    });
+  }
+
+  async function getPitcherRoles(personIds, season) {
+    const out = {};
+    await Promise.all(personIds.map(async id => {
+      let apps = await getRoleGameLog(id, season);
+      if (apps && apps.length < ROLE_WINDOW) {
+        const before = await getRoleGameLog(id, Number(season) - 1);
+        if (before) apps = [...before, ...apps];
+      }
+      out[id] = apps ? buildPitcherRole(apps.slice(-ROLE_WINDOW)) : null;
+    }));
+    return out;
+  }
+
+  function buildPitcherRole(apps) {
+    if (apps.length < ROLE_MIN) return null;
+    const sum = (list, f) => list.reduce((a, x) => a + (x[f] || 0), 0);
+    const starts = apps.filter(x => x.gamesStarted);
+    const relief = apps.filter(x => !x.gamesStarted);
+    const use = {
+      apps: apps.length, starts: starts.length, relief: relief.length,
+      saves: sum(relief, 'saves'), opps: sum(relief, 'saveOpportunities'), holds: sum(relief, 'holds'), finished: sum(relief, 'gamesFinished'),
+      startOuts: starts.length ? sum(starts, 'outs') / starts.length : null,
+      reliefOuts: relief.length ? sum(relief, 'outs') / relief.length : null
+    };
+    const share = starts.length / apps.length;
+    if (share >= ROLE_STARTER) use.role = use.startOuts < ROLE_OPENER_OUTS ? 'Opener' : 'Starter';
+    else if (share >= ROLE_SWING) use.role = 'Swingman';
+    else if (use.saves >= ROLE_CLOSER_SAVES * relief.length) use.role = 'Closer';
+    else if (use.holds >= ROLE_SETUP_HOLDS * relief.length) use.role = 'Setup';
+    else if (use.reliefOuts >= ROLE_LONG_OUTS) use.role = 'Long Relief';
+    else use.role = 'Middle Relief';
+    return use;
+  }
+
+  function buildRoleTag(use) {
+    const ip = outs => (outs == null ? '&#8212;' : formatIP(Math.round(outs)));
+    const rows = [{ label: 'Starts', cells: [String(use.starts)] }];
+    if (use.starts) rows.push({ label: 'IP a start', cells: [ip(use.startOuts)] });
+    if (use.relief) {
+      rows.push({ label: 'Relief', cells: [String(use.relief)] });
+      rows.push({ label: 'Saves', cells: [use.opps ? `${use.saves} of ${use.opps}` : String(use.saves)] });
+      rows.push({ label: 'Holds', cells: [String(use.holds)] });
+      rows.push({ label: 'Finished', cells: [String(use.finished)] });
+      rows.push({ label: 'IP an outing', cells: [ip(use.reliefOuts)] });
+    }
+    return { key: 'role', title: 'Role', lines: [use.role], head: [''], rows, foot: `Last ${use.apps} appearances` };
   }
 
   function pitcherSkillFields(personId, seasonStat, pool, inPool, savant) {
@@ -13301,15 +13420,15 @@
     return {
       groups: [{ title: 'Pitching', skills: pitching }, { title: 'Stuff', skills: wait(stuff) }],
       tags: pending ? 'pending' : (savantData ? buildPitcherTags(person.id, savant) : []),
-      tagSlots: [['mix', 'Mix'], ['slot', 'Slot']],
+      tagSlots: [['mix', 'Mix'], ['slot', 'Slot'], ['role', 'Role']],
       totals: reliever
         ? [['G', s.gamesPitched ?? 0], ['IP', s.inningsPitched ?? '0.0'], ['SV', s.saves ?? 0]]
         : [['GS', s.gamesStarted ?? 0], ['IP', s.inningsPitched ?? '0.0'], ['K', s.strikeOuts ?? 0]]
     };
   }
 
-  // lineup: the hitter's lineup use, which loads on its own (undefined
-  // while it does).
+  // lineup: the hitter's lineup use or the pitcher's role, which loads on
+  // its own (undefined while it does).
   function renderProfileBoard(board, lineup) {
     const skill = k => {
       if (k.pending) return `<div class="pp-sk"><span class="pp-sk-name">${k.name}</span><span class="pp-sk-score is-wait">&#160;</span><span class="pp-sk-stat">&#160;</span></div>`;
@@ -13332,9 +13451,9 @@
     // Every slot is drawn whether or not it has a tag: waiting, dashed, or
     // the word.
     const tagSlot = (key, title) => {
-      if (key === 'lineup') {
+      if (key === 'lineup' || key === 'role') {
         if (lineup === undefined) return `<div class="pp-tag"><span class="pp-sk-name">${title}</span><span class="pp-tag-wait">&#160;</span></div>`;
-        return lineup ? tag(buildLineupTag(lineup)) : `<div class="pp-tag"><span class="pp-sk-name">${title}</span><span class="pp-tag-none">&#8212;</span></div>`;
+        return lineup ? tag(key === 'role' ? buildRoleTag(lineup) : buildLineupTag(lineup)) : `<div class="pp-tag"><span class="pp-sk-name">${title}</span><span class="pp-tag-none">&#8212;</span></div>`;
       }
       if (board.tags === 'pending') return `<div class="pp-tag"><span class="pp-sk-name">${title}</span><span class="pp-tag-wait">&#160;</span></div>`;
       const t = board.tags.find(x => x.key === key);
@@ -15580,13 +15699,11 @@
     const type = person.primaryPosition && person.primaryPosition.type;
     const fielder = type === 'Outfielder' || type === 'Infielder' || type === 'Catcher';
     const savantPromise = getSavantSkillData(season, pitcher, type === 'Catcher', fielder);
-    if (!pitcher) {
-      getLineupUse([personId], season).then(use => {
-        if (requestId !== playerProfileRequestId) return;
-        lastProfileLineup = use[personId] || null;
-        rerenderPlayerProfile();
-      });
-    }
+    (pitcher ? getPitcherRoles([personId], season) : getLineupUse([personId], season)).then(use => {
+      if (requestId !== playerProfileRequestId) return;
+      lastProfileLineup = use[personId] || null;
+      rerenderPlayerProfile();
+    });
     const detail = await getPlayerSeasonDetail(personId, season, pitcher ? 'pitching' : 'hitting');
     await profileAwardsReady;
     if (requestId !== playerProfileRequestId) return;
