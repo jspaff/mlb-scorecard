@@ -73,7 +73,7 @@ components:
     rounded: "{rounded.none}"
     padding: "18px"
   nameplate:
-    backgroundColor: "rgba(243, 236, 219, 0.08)"
+    backgroundColor: "#4a5143"
     textColor: "{colors.scorekeeper-cream}"
     typography: "{typography.data}"
     rounded: "{rounded.none}"
@@ -169,7 +169,7 @@ A three-layer palette of wall, board and ink, with two spare signal colors.
 ### Named Rules
 **The Monster Stays Rule.** The frame is Monster Green and never darkens or shifts. Text on the frame is Frame Cream, the brighter cream. Small or secondary text belongs on a board plate, not directly on the wall.
 
-**The Two Golds Rule.** Gold has two jobs, and they don't mix. As trim it is simply part of the scheme, like the paint on a scoreboard: kickers, the active tab and segment rules, focus rings, the jersey number, the wash on the user's own team. In the data it is earned: a number, dot, lamp or mark turns gold only for excellence or a positive event (top 10% of that season's qualified pool, a quality start, an award, a hit, an RBI, a made 5-star catch). Trim never reaches into the data: a value is never gold just to lead the eye, so a "lead stat" stays cream.
+**The Two Golds Rule.** Gold has two jobs, and they don't mix. As trim it is simply part of the scheme, like the paint on a scoreboard: kickers, the active tab and segment rules, focus rings, the jersey number, the wash on the user's own team's boxes. In the data it is earned: a number, dot, lamp or mark turns gold only for excellence or a positive event (top 10% of that season's qualified pool, a quality start, an award, a hit, an RBI, a made 5-star catch). Trim never reaches into the data: a value is never gold just to lead the eye, so a "lead stat" stays cream.
 
 **The Half-Game Rule.** Games back are written in halves everywhere, as the Monster hangs them: "4½", "½", "11", never "4.5" or "11.0"; a wild-card team ahead of the line is "+3". The standings tables mark the leader with a dash; the Team tab's Monster board leaves the leader's plate empty.
 
@@ -265,7 +265,7 @@ Square by default (0px): sheets, plates, selects, toggles, buttons, award plates
 ### Nameplates (signature)
 Clickable names (players and teams) hang like scoreboard plates.
 - **Shape:** square, 1px Board Rule border, two 2px peg dots at the top corners.
-- **Default:** faint cream wash, cream Overpass 700 uppercase at 10.5–11px, padding 2px 7px, hung-plate shadow.
+- **Default:** a solid plate (`--plate`, the faint cream wash over the board made opaque, so nothing drawn or tinted behind it shows through), cream Overpass 700 uppercase at 10.5–11px, padding 2px 7px, hung-plate shadow.
 - **Hover / Focus:** fills Pennant Gold with Scorebook Board text, and the shadow deepens. Long names ellipsize inside the plate.
 - **Use:** only for things you can click into. Identity that isn't a link (a profile's own team and position) is plain type.
 - **Touch:** on a touch screen a table cell holding one nameplate is also its target, so the 19px plate gets a finger-sized row. Other small controls (a recap ▶, Watch, a recap chip) reach past their drawn edge on touch screens; nothing tappable is drawn under 24px tall there.
@@ -377,7 +377,7 @@ The Standings tab's Playoffs view, drawn like a printed bracket.
 The Team tab's Overview reads like the front page of a team's media guide: bold, one number per idea, nothing to decode.
 - **Head:** a gold kicker for the season ("2026 Final"), the cap and the nickname in Oswald, and the record as big as the name ("93-68", the percentage small under it) at the right. The record is the way to the games-over-.500 chart: a small gold chevron after the percentage says so, and the record turns gold on hover. Under the name, plates instead of a sentence: a division title (gold, "AL East Champions", or "Clinched AL East" while it runs) or a berth ("Wild Card", cream-ruled), a pennant ("AL Pennant") or a title (gold, "2009 World Series Champions"), the series being played in October, and the streak while the season runs. An October exit gets no plate. On a narrow phone the name scales down to clear the record.
 - **Next game:** a card that opens the scorecard: a gold kicker ("Next Game", "Opening Day" once the season is over), vs/@ with the opponent's cap and nickname in Oswald, and the day and first pitch on the right. A game under way takes the live frame (see Live), its kicker the inning (▲ 6th) and its right side the score alone, with the score and inning, kept current while the Overview is open.
-- **Division:** a small scoreboard in the Monster's style, with no rank column (the order says it). The nickname in white block capitals (no logos; Arizona is "D-backs" on a narrow phone), then W, L and GB each on its own recessed plate. Games back hang as the Monster's do: "4½", whole numbers bare, the leader's plate empty. A small cream-ruled tag marks a division title (Div), a wild card (WC) or a berth (In). This team's row carries the gold wash, with no rule at its edge; any other row opens that team's Overview. No L10.
+- **Division:** a small scoreboard in the Monster's style, with no rank column (the order says it). The nickname on a team plate, as in Standings (no logos; Arizona is "D-backs"), then W, L and GB each on its own recessed plate. Games back hang as the Monster's do: "4½", whole numbers bare, the leader's plate empty. A small cream-ruled tag marks a division title (Div), a wild card (WC) or a berth (In). No row is marked (the head already names the team); this team's plate opens its games-over-.500 chart; any other plate opens that team's Overview. No L10.
 - **Leaders:** Top Hitters by OPS (regulars only) and Top Pitchers, starters by ERA (a start every ten team games), three tiles each in rank order. A tile is the print, the rank in gold with the position ("1 DH", "2 SP"), the stat big and the surname under it, and the whole tile opens the full profile. No stat line: the one number is the point. A phone stands the tiles up (print over the words) three across; beside the division they lie down, print beside the words, sized to end on the board's last row.
 - **Last 5 / Up Next:** five tiles across. Last 5 runs newest first; Up Next runs soonest first. A tile is the date, vs/@ and the opponent's cap, then W or L and the score (or first pitch). A win's W is gold and its score cream; a loss is soft cream throughout. The highlight stills (a big night, a best win) write a result the same way. A tile opens the scorecard; a finished game with MLB's recap gets a play strip at its foot. The head of Last 5 carries the record over those games.
 - **League Ranks:** six team stats (Runs, HR, OPS; ERA, K, WHIP), each a cell with the rank big ("2nd", gold in the top three), the stat small under it. A segmented toggle in the head, hung over its rule so the head stays the height of its neighbors', ranks among the team's own league (the default) or all of MLB.
@@ -410,7 +410,7 @@ The day on one sheet, built to be watched: the scores, then a handful of videos,
 - **On the Mound:** the best starts by Game Score as box-score lines (IP, H, ER, BB, K, GSc), the cap and nameplate over "vs ATH Watch" when MLB has a reel; a phone shortens the name ("S. McClanahan"). Zero hits and strikeouts stay blank, but zero earned runs and walks are written: they're the point of the line.
 
 ### Your Team
-The user's team is a cap in a fixed slot at the end of the tab row (a stitched ball when none is picked). Its rows in standings and the bracket get the gold wash (`--wash`, gold at 15%), the one gold wash in the app, shared with the chosen segment, hovers and today: trim marking the user's own focus, never a gold value.
+The user's team is a cap in a fixed slot at the end of the tab row (a stitched ball when none is picked). Its boxes get the gold wash (`--wash`, gold at 15%): its score box, its game-strip game and its rows in the bracket's series cards, the wash shared with the chosen segment, hovers and today: trim marking the user's own focus, never a gold value. A row of nameplates (Standings, the Team tab's division board) isn't marked at all: a solid plate on a tinted row reads as a hole in it, and the team's name is easy enough to find.
 
 ### Live
 One treatment wherever a game is shown while it's being played (the Scorecard's game strip, a Highlights score box, the Team tab's next-game card): a 1px Pennant Gold frame that glows slowly (a soft gold halo, 2.4s, still under reduced motion) and the inning in gold as the scorecard marks it (▲ 6th, ▼ 6th, Mid 6th). No lamp, no word "Live", and the inning said once. It is the one glow in the app. Inside a live game, the live inning's triangle and gold rule, the batter-up dot and the gold run on the board carry it.
