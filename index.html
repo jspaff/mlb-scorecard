@@ -9396,6 +9396,9 @@
   function depthPrint(p) {
     return `<button type="button" class="dcf-photo" data-player-id="${p.id}" aria-label="${p.name}" title="${p.name}"><span class="dcf-print"><img src="${headshotUrl(p.id, 120)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"></span></button>`;
   }
+  // A pitcher's arm after his slot or role, in Faded Cream like the other
+  // spots a position player covers.
+  const depthHand = p => (p.throws === 'L' || p.throws === 'R' ? `<span class="dcf-pos-also"> ${p.throws}H</span>` : '');
   // A platoon bat's side, filled in once his lineup use is read
   // (fillDepthLineups): an empty slot until then, and for everyone else.
   const depthRole = p => `<span class="dcf-role" data-lineup-role="${p.id}"></span>`;
@@ -9441,11 +9444,11 @@
       </section>
       <section class="tm-sec">
         <div class="pp-skg-head"><span>Rotation</span></div>
-        ${depthCards(rotation.map((p, i) => depthCard(p, i + 1)))}
+        ${depthCards(rotation.map((p, i) => depthCard(p, `<span data-staff-role="${p.id}">SP</span> ${i + 1}${depthHand(p)}`)))}
       </section>
       <section class="tm-sec">
         <div class="pp-skg-head"><span>Bullpen</span></div>
-        ${depthCards([...closers.map(p => depthCard(p, 'CL')), ...pen.map(p => depthCard(p, `<span data-pen-role="${p.id}">RP</span>`))])}
+        ${depthCards([...closers.map(p => depthCard(p, `CL${depthHand(p)}`)), ...pen.map(p => depthCard(p, `<span data-staff-role="${p.id}" data-pen>RP</span>${depthHand(p)}`))])}
       </section></div></div>`;
   }
 
@@ -9454,17 +9457,20 @@
   // its relievers' roles (one game log each).
   async function fillDepthLineups(depth, season, requestId) {
     const ids = [...new Set(DEPTH_POSITIONS.flatMap(pos => depthAt(depth, pos).map(p => p.id)))];
-    const penIds = depthStaff(depth).pen.map(p => p.id);
+    const staff = depthStaff(depth);
+    const penIds = [...staff.rotation, ...staff.pen].map(p => p.id);
     const [use, roles] = await Promise.all([
       ids.length ? getLineupUse(ids, season) : {},
       penIds.length ? getPitcherRoles(penIds, season) : {}
     ]);
     if (requestId !== teamRequestId) return;
     // A reliever's "RP" becomes his role where it's more than middle
-    // relief; the depth chart's own closer keeps its CL.
-    teamBody.querySelectorAll('[data-pen-role]').forEach(el => {
-      const r = roles[el.dataset.penRole];
-      if (!r || r.role === 'Middle Relief') return;
+    // relief, a starter's "SP" his where he hasn't been starting (a
+    // swingman, an opener, a starter just moved up from the pen); the
+    // depth chart's own closer keeps its CL.
+    teamBody.querySelectorAll('[data-staff-role]').forEach(el => {
+      const r = roles[el.dataset.staffRole];
+      if (!r || r.role === (el.hasAttribute('data-pen') ? 'Middle Relief' : 'Starter')) return;
       el.textContent = ROLE_ABBR[r.role];
       el.title = r.role;
     });
