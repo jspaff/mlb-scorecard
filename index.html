@@ -9444,7 +9444,7 @@
       </section>
       <section class="tm-sec">
         <div class="pp-skg-head"><span>Rotation</span></div>
-        ${depthCards(rotation.map((p, i) => depthCard(p, `<span data-staff-role="${p.id}">SP</span> ${i + 1}${depthHand(p)}`)))}
+        ${depthCards(rotation.map(p => depthCard(p, `<span data-staff-role="${p.id}">SP</span>${depthHand(p)}`)))}
       </section>
       <section class="tm-sec">
         <div class="pp-skg-head"><span>Bullpen</span></div>
